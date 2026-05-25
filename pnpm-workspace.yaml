@@ -1,0 +1,5 @@
+allowBuilds:
+  esbuild: true
+  msw: true
+  react-grab: true
+  unrs-resolver: true
