@@ -12,3 +12,17 @@ count.txt
 .vinxi
 __unconfig*
 todos.json
+
+# Remotion bundle + renders
+build
+out
+
+# Local export scratch
+temp
+
+# Cursor hook state (skills under .cursor/skills stay tracked)
+.cursor/hooks/state
+
+# Test / tooling
+coverage
+*.tsbuildinfo
