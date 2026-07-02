@@ -4,12 +4,18 @@ import { formatIdsToSortedArray, useGeneratorUrlState } from "./generator-url-st
 import { GeneratorSidebar } from "./generator-sidebar"
 import { PreviewCanvas } from "./preview-canvas"
 import type { OutputFormatId } from "@/lib/generator/formats"
-import type { GeneratorPost } from "@/lib/generator/types"
-import { allPosts, contentGroups, filterContentGroups, getPostById } from "@/content"
+import type { CatalogEntryMeta } from "@/lib/design/types"
 import {
-  getDefaultFormatIdsForPost,
-  pruneFormatSelectionToAllowed,
-} from "@/lib/generator/formats"
+  getDefaultFormatIdsForCatalogEntry,
+  pruneFormatSelectionForCatalogEntry,
+} from "@/lib/design/catalog-formats"
+import { filterCatalogGroups } from "@/lib/design/catalog-search"
+import { findCatalogEntryById } from "@/lib/design/design-catalog.manifest"
+import {
+  designCatalogGroups,
+  getDefaultCatalogPostId,
+} from "@/lib/design/load-post"
+import { useLoadedPost } from "@/lib/design/use-loaded-post"
 
 function sortIds(ids: Array<OutputFormatId>): Array<OutputFormatId> {
   return [...ids].sort()
@@ -20,6 +26,13 @@ function sameFormatSelection(a: Array<OutputFormatId>, b: Array<OutputFormatId>)
   const as = sortIds(a)
   const bs = sortIds(b)
   return as.every((v, i) => v === bs[i])
+}
+
+function resolveCatalogMeta(
+  selectedPostId: string,
+  flatFiltered: Array<CatalogEntryMeta>,
+): CatalogEntryMeta | undefined {
+  return findCatalogEntryById(selectedPostId) ?? flatFiltered[0]
 }
 
 export function GeneratorWorkspace() {
@@ -36,82 +49,90 @@ export function GeneratorWorkspace() {
 
   const displayGroups = useMemo(() => {
     const q = contentSearch.trim()
-    if (q.length === 0) return contentGroups
-    return filterContentGroups(contentGroups, q)
+    if (q.length === 0) return designCatalogGroups
+    return filterCatalogGroups(designCatalogGroups, q)
   }, [contentSearch])
 
-  const flatFiltered = useMemo(() => displayGroups.flatMap((g) => g.posts), [displayGroups])
+  const flatFiltered = useMemo(
+    () => displayGroups.flatMap((g) => g.entries),
+    [displayGroups],
+  )
 
-  const selectedPostId = postParam
+  const selectedPostId = postParam || getDefaultCatalogPostId()
+  const catalogMeta = useMemo(
+    () => resolveCatalogMeta(selectedPostId, flatFiltered),
+    [selectedPostId, flatFiltered],
+  )
 
-  const post: GeneratorPost | undefined = useMemo(() => {
-    const q = contentSearch.trim()
-    if (q.length === 0) {
-      return getPostById(selectedPostId) ?? allPosts[0]
-    }
-    if (flatFiltered.length === 0) return undefined
-    return flatFiltered.find((p) => p.id === selectedPostId) ?? flatFiltered[0]
-  }, [contentSearch, flatFiltered, selectedPostId])
+  const loadedState = useLoadedPost(catalogMeta?.id)
 
   const selectedFormatIds = useMemo(() => {
-    if (!post) return new Set<OutputFormatId>()
+    if (flatFiltered.length === 0 || !catalogMeta) return new Set<OutputFormatId>()
+    const loaded = loadedState.status === "ready" ? loadedState.loaded : null
     const base =
       formatsRaw.length > 0
         ? new Set(formatsRaw)
-        : new Set(getDefaultFormatIdsForPost(post))
-    return pruneFormatSelectionToAllowed(base, post)
-  }, [post, formatsRaw])
+        : new Set(getDefaultFormatIdsForCatalogEntry(catalogMeta, loaded))
+    return pruneFormatSelectionForCatalogEntry(base, catalogMeta, loaded)
+  }, [catalogMeta, flatFiltered.length, formatsRaw, loadedState])
 
   useEffect(() => {
-    if (!post) return
+    if (flatFiltered.length === 0 || !catalogMeta) return
+    const loaded = loadedState.status === "ready" ? loadedState.loaded : null
     const current = new Set<OutputFormatId>(
-      formatsRaw.length > 0 ? formatsRaw : getDefaultFormatIdsForPost(post),
+      formatsRaw.length > 0 ? formatsRaw : getDefaultFormatIdsForCatalogEntry(catalogMeta, loaded),
     )
-    const next = pruneFormatSelectionToAllowed(current, post)
+    const next = pruneFormatSelectionForCatalogEntry(current, catalogMeta, loaded)
     const nextArr = formatIdsToSortedArray(next)
     const prevEffective =
-      formatsRaw.length > 0 ? formatsRaw : getDefaultFormatIdsForPost(post)
+      formatsRaw.length > 0 ? formatsRaw : getDefaultFormatIdsForCatalogEntry(catalogMeta, loaded)
     if (sameFormatSelection(sortIds(nextArr), sortIds(prevEffective))) {
       return
     }
     void setQuery({ formats: nextArr })
-  }, [post, formatsRaw, setQuery])
+  }, [catalogMeta, flatFiltered.length, formatsRaw, loadedState, setQuery])
 
   useEffect(() => {
     if (flatFiltered.length === 0) return
-    if (!flatFiltered.some((p) => p.id === selectedPostId)) {
+    if (!flatFiltered.some((e) => e.id === selectedPostId)) {
       void setQuery({ post: flatFiltered[0].id })
     }
   }, [flatFiltered, selectedPostId, setQuery])
 
   const resetFilters = useCallback(() => {
-    if (!post) return
+    if (flatFiltered.length === 0 || !catalogMeta) return
+    const loaded = loadedState.status === "ready" ? loadedState.loaded : null
     void setQuery({
       q: "",
-      formats: getDefaultFormatIdsForPost(post),
+      formats: getDefaultFormatIdsForCatalogEntry(catalogMeta, loaded),
     })
-  }, [post, setQuery])
+  }, [catalogMeta, flatFiltered.length, loadedState, setQuery])
 
   const filtersAtDefault = useMemo(() => {
-    if (!post) return true
+    if (flatFiltered.length === 0 || !catalogMeta) return true
+    const loaded = loadedState.status === "ready" ? loadedState.loaded : null
     const qEmpty = contentSearch.trim() === ""
-    const defaults = getDefaultFormatIdsForPost(post)
+    const defaults = getDefaultFormatIdsForCatalogEntry(catalogMeta, loaded)
     const current = formatIdsToSortedArray(selectedFormatIds)
     return qEmpty && sameFormatSelection(current, defaults)
-  }, [post, selectedFormatIds, contentSearch])
+  }, [catalogMeta, flatFiltered.length, selectedFormatIds, contentSearch, loadedState])
 
-  if (allPosts.length === 0) {
+  const totalEntries = designCatalogGroups.flatMap((g) => g.entries).length
+
+  if (totalEntries === 0) {
     return (
       <div className="flex min-h-svh items-center justify-center bg-background px-6">
-        <p className="text-muted-foreground">No hay contenido en `src/content/groups`.</p>
+        <p className="text-muted-foreground">No hay diseños en el catálogo.</p>
       </div>
     )
   }
 
+  const showEmptySearch = flatFiltered.length === 0
+
   return (
     <div className="flex h-svh min-h-0 w-full flex-col overflow-hidden bg-background lg:flex-row">
       <GeneratorSidebar
-        contentGroups={displayGroups}
+        catalogGroups={displayGroups}
         contentSearch={contentSearch}
         onContentSearchChange={setContentSearch}
         selectedPostId={selectedPostId}
@@ -121,7 +142,7 @@ export function GeneratorWorkspace() {
       />
       <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-8 md:px-8">
         <div className="mx-auto max-w-6xl">
-          {!post ? (
+          {showEmptySearch || !catalogMeta ? (
             <div className="flex min-h-[40vh] flex-col items-center justify-center gap-2 rounded-lg border border-border border-dashed p-8 text-center">
               <p className="font-medium text-foreground">Sin resultados</p>
               <p className="max-w-sm text-muted-foreground text-sm">
@@ -130,7 +151,8 @@ export function GeneratorWorkspace() {
             </div>
           ) : (
             <PreviewCanvas
-              post={post}
+              catalogMeta={catalogMeta}
+              loadedState={loadedState}
               selectedFormatIds={selectedFormatIds}
               onChangeFormatIds={onChangeFormatIds}
               onResetFilters={resetFilters}

@@ -49,7 +49,7 @@ export function PreviewToolbar({
   exportScales: ReadonlySet<ExportScale>
   onToggleExportScale: (scale: ExportScale) => void
   onExportAllPngs: () => void
-  onExportVideo: () => void
+  onExportVideo?: () => void
   onResetFilters: () => void
   filtersResetDisabled: boolean
 }) {
@@ -182,7 +182,7 @@ export function PreviewToolbar({
             >
               PNGs
             </Button>
-            <ExportVideoWithHint onClick={onExportVideo} />
+            {onExportVideo ? <ExportVideoWithHint onClick={onExportVideo} /> : null}
           </div>
         </div>
       </div>

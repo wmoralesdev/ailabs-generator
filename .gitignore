@@ -1,28 +1,58 @@
+# Dependencies
 node_modules
-.DS_Store
+.pnpm-store
+
+# Build outputs
 dist
 dist-ssr
-*.local
-count.txt
-.env
-.nitro
-.tanstack
-.wrangler
-.output
-.vinxi
-__unconfig*
-todos.json
-
-# Remotion bundle + renders
 build
 out
+.output
+.vinxi
+.nitro
 
-# Local export scratch
+# TanStack
+.tanstack
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Local / OS
+.DS_Store
+Thumbs.db
+*.local
+count.txt
+todos.json
+
+# Logs & debug
+*.log
+pnpm-debug.log*
+npm-debug.log*
+.eslintcache
+
+# TypeScript / test
+*.tsbuildinfo
+coverage
+
+# Cloud / deploy
+.wrangler
+.vercel
+
+# Remotion bundle + renders
 temp
 
 # Cursor hook state (skills under .cursor/skills stay tracked)
 .cursor/hooks/state
 
-# Test / tooling
-coverage
-*.tsbuildinfo
+# Local design tooling
+.impeccable
+
+# Editor
+.idea
+*.swp
+*.swo
+
+# Misc
+__unconfig*

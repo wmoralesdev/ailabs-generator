@@ -1,15 +1,16 @@
-import { useEffect, useState } from "react"
+import { Suspense, useEffect, useState } from "react"
 
 import { Dialog } from "@base-ui/react/dialog"
 import { Cancel01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
+import { DesignRenderer } from "./design-renderer"
 import { PreviewFrame } from "./preview-frame"
+import { PreviewTileSkeleton } from "./preview-tile-skeleton"
 import type { PreviewSurfaceTheme } from "./preview-surface-theme"
-import type { GeneratorPost } from "@/lib/generator/types"
-import type { ResolvedPreviewFrame } from "@/lib/generator/resolve-frames"
+import type { CatalogEntryMeta, LoadedPost, ResolvedCatalogFrame } from "@/lib/design/types"
 import type { OutputFormat } from "@/lib/generator/formats"
-import { TemplateRenderer } from "@/components/templates/template-renderer"
+import { DesignProvider } from "@/lib/design/design-context"
 import { cn } from "@/lib/utils"
 
 function useLightboxViewportBox() {
@@ -32,9 +33,10 @@ function useLightboxViewportBox() {
 
 export type PreviewLightboxProps = {
   onClose: () => void
-  post: GeneratorPost
+  catalogMeta: CatalogEntryMeta
+  loaded: LoadedPost
   format: OutputFormat
-  frame: ResolvedPreviewFrame
+  frame: ResolvedCatalogFrame
   motionFrame?: number
   surfaceTheme: PreviewSurfaceTheme
 }
@@ -43,14 +45,15 @@ export type PreviewLightboxPayload = Omit<PreviewLightboxProps, "onClose">
 
 export function PreviewLightbox({
   onClose,
-  post,
+  loaded,
   format,
   frame,
   motionFrame,
   surfaceTheme,
 }: PreviewLightboxProps) {
   const { w: maxPreviewWidth, h: maxPreviewHeight } = useLightboxViewportBox()
-  const title = `${format.label} · ${frame.slide?.title ?? post.title}`
+  const title = `${format.label} · ${frame.label}`
+
   return (
     <Dialog.Root
       open
@@ -92,7 +95,17 @@ export function PreviewLightbox({
               maxPreviewHeight={maxPreviewHeight}
               className="self-center shadow-2xl"
             >
-              <TemplateRenderer post={post} format={format} slide={frame.slide} frame={motionFrame} />
+              <DesignProvider format={format}>
+                <Suspense fallback={<PreviewTileSkeleton format={format} surfaceTheme={surfaceTheme} />}>
+                  <DesignRenderer
+                    loaded={loaded}
+                    format={format}
+                    frame={frame}
+                    motionFrame={motionFrame}
+                    motionLoopFrames={120}
+                  />
+                </Suspense>
+              </DesignProvider>
             </PreviewFrame>
           </Dialog.Popup>
         </Dialog.Viewport>

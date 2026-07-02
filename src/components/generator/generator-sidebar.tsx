@@ -12,9 +12,7 @@ import {
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
-import type { ContentGroup } from "@/content"
-import type { GeneratorPost } from "@/lib/generator/types"
-import { contentKindLabel } from "@/lib/generator/content-kind-label"
+import type { CatalogGroup } from "@/lib/design/types"
 import { useSiteTheme } from "@/components/site-theme-provider"
 import { cn } from "@/lib/utils"
 import { AilabsLockup } from "@/components/ui/ailabs-lockup"
@@ -22,15 +20,15 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 
 function collapsedSectionIdsForSelection(
-  groups: Array<ContentGroup>,
+  groups: Array<CatalogGroup>,
   selectedPostId: string,
 ): Set<string> {
-  const expandedId = groups.find((g) => g.posts.some((p) => p.id === selectedPostId))?.id
+  const expandedId = groups.find((g) => g.entries.some((e) => e.id === selectedPostId))?.id
   return new Set(groups.map((g) => g.id).filter((id) => id !== expandedId))
 }
 
 export function GeneratorSidebar({
-  contentGroups,
+  catalogGroups,
   contentSearch,
   onContentSearchChange,
   selectedPostId,
@@ -38,7 +36,7 @@ export function GeneratorSidebar({
   collapsed,
   onToggleCollapsed,
 }: {
-  contentGroups: Array<ContentGroup>
+  catalogGroups: Array<CatalogGroup>
   contentSearch: string
   onContentSearchChange: (value: string) => void
   selectedPostId: string
@@ -47,12 +45,12 @@ export function GeneratorSidebar({
   onToggleCollapsed: () => void
 }) {
   const [collapsedSectionIds, setCollapsedSectionIds] = useState<Set<string>>(() =>
-    collapsedSectionIdsForSelection(contentGroups, selectedPostId),
+    collapsedSectionIdsForSelection(catalogGroups, selectedPostId),
   )
 
   useEffect(() => {
-    setCollapsedSectionIds(collapsedSectionIdsForSelection(contentGroups, selectedPostId))
-  }, [contentGroups, selectedPostId])
+    setCollapsedSectionIds(collapsedSectionIdsForSelection(catalogGroups, selectedPostId))
+  }, [catalogGroups, selectedPostId])
 
   const toggleSection = (id: string) => {
     setCollapsedSectionIds((prev) => {
@@ -123,7 +121,7 @@ export function GeneratorSidebar({
           <div className="border-sidebar-border border-b px-2 pb-4">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-sidebar-primary">Generator</p>
             <p className="mt-1 font-display font-medium text-sidebar-foreground text-sm leading-snug">
-              Contenido local → preview → PNG
+              Diseños TSX → preview → PNG
             </p>
           </div>
 
@@ -149,12 +147,12 @@ export function GeneratorSidebar({
           </div>
 
           <div className="flex flex-col gap-1">
-            {contentGroups.length === 0 ? (
+            {catalogGroups.length === 0 ? (
               <p className="rounded-md border border-dashed border-border px-2 py-3 text-center text-muted-foreground text-xs">
                 Ningún contenido coincide con la búsqueda.
               </p>
             ) : null}
-            {contentGroups.map((group) => {
+            {catalogGroups.map((group) => {
               const expanded = isSectionExpanded(group.id)
               return (
                 <div key={group.id} className="rounded-md border border-sidebar-border/80 bg-sidebar-accent/20">
@@ -171,20 +169,20 @@ export function GeneratorSidebar({
                     />
                     <span className="min-w-0 flex-1 truncate">{group.label}</span>
                     <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-                      {group.posts.length}
+                      {group.entries.length}
                     </span>
                   </button>
                   {expanded ? (
                     <div className="border-sidebar-border border-t px-1 pb-2">
-                      {group.posts.length === 0 ? (
+                      {group.entries.length === 0 ? (
                         <p className="px-2 py-2 text-muted-foreground text-xs">Sin contenido aún</p>
                       ) : (
                         <div className="flex flex-col gap-1 pt-1">
-                          {group.posts.map((p: GeneratorPost) => {
-                            const active = p.id === selectedPostId
+                          {group.entries.map((entry) => {
+                            const active = entry.id === selectedPostId
                             return (
                               <Button
-                                key={p.id}
+                                key={entry.id}
                                 type="button"
                                 variant={active ? "secondary" : "ghost"}
                                 size="sm"
@@ -192,20 +190,28 @@ export function GeneratorSidebar({
                                   "h-auto w-full justify-start gap-1.5 py-2 text-left",
                                   active && "bg-sidebar-accent text-sidebar-accent-foreground",
                                 )}
-                                onClick={() => onSelectPostId(p.id)}
+                                onClick={() => onSelectPostId(entry.id)}
                               >
                                 <span className="flex min-w-0 w-full flex-col gap-1 text-left">
                                   <span className="line-clamp-2 min-w-0 font-medium text-xs leading-snug">
-                                    {p.title}
+                                    {entry.title}
                                   </span>
                                   <span className="flex flex-wrap items-center gap-1">
                                     <Badge
                                       variant="secondary"
                                       className="h-4 shrink-0 px-1 py-0 text-[9px] leading-none"
                                     >
-                                      {contentKindLabel(p.kind)}
+                                      {entry.badge}
                                     </Badge>
-                                    {p.demo ? (
+                                    {entry.legacySubgroup ? (
+                                      <Badge
+                                        variant="outline"
+                                        className="h-4 shrink-0 px-1 py-0 text-[9px] leading-none"
+                                      >
+                                        {entry.legacySubgroup}
+                                      </Badge>
+                                    ) : null}
+                                    {entry.demo ? (
                                       <Badge
                                         variant="outline"
                                         className="h-4 shrink-0 px-1 py-0 text-[9px] leading-none"
